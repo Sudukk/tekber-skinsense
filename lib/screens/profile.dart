@@ -1,6 +1,7 @@
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../logic.dart';
 import '../services.dart';
@@ -64,7 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       ensureSupabaseConfigured();
       await supabase.auth.signOut();
-      // TODO: redirect ke login page go router.
+      if (mounted) context.go('/login');
     } catch (failure) {
       log('$failure');
       if (mounted) {
