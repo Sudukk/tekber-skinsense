@@ -15,6 +15,7 @@ const oauthRedirectUrl = 'melanosense://auth/callback';
 const showSocialAuth = false;
 
 const _scanImagesBucket = 'scan-images';
+const _signedUrlExpiresIn = 60 * 60; 
 
 SupabaseClient get supabase => Supabase.instance.client;
 
@@ -54,6 +55,35 @@ Future<void> updateCurrentUserProfile({
       .eq('id', user.id)
       .select()
       .single();
+}
+
+Future<({List<Map<String, dynamic>> scans, int count})> getCurrentUserScanHistory({
+  required int page,
+  int pageSize = 3,
+}) async {
+  final user = _requireUser();
+  final from = (page - 1) * pageSize;
+  final response = await supabase
+      .from('scans')
+      .select('id, created_at, status, diagnosis')
+      .eq('user_id', user.id)
+      .order('created_at', ascending: false)
+      .order('id', ascending: false)
+      .range(from, from + pageSize - 1)
+      .count(CountOption.exact);
+  return (scans: response.data, count: response.count);
+}
+
+Future<Map<String, dynamic>?> getScanById(String scanId) async {
+  final user = _requireUser();
+  return supabase.from('scans').select().eq('id', scanId).eq('user_id', user.id).maybeSingle();
+}
+
+Future<String?> getScanImageUrl(String? imageLocation) async {
+  final location = imageLocation?.trim() ?? '';
+  if (location.isEmpty) return null;
+  if (RegExp(r'^https?://', caseSensitive: false).hasMatch(location)) return location;
+  return supabase.storage.from(_scanImagesBucket).createSignedUrl(location, _signedUrlExpiresIn);
 }
 
 Future<String> saveScanResult(Uint8List imageBytes, SkinPrediction prediction) async {

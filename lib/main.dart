@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:skinsense/screens/history.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/auth.dart';
@@ -59,8 +60,8 @@ final _router = GoRouter(
       builder: (context, state, child) => _NavShell(location: state.uri.path, child: child),
       routes: [
         GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-        GoRoute(path: '/history', builder: (_, _) => const _Placeholder('Riwayat')),
-        GoRoute(path: '/history/:id', builder: (_, _) => const _Placeholder('Hasil Pemeriksaan')),
+        GoRoute(path: '/history', builder: (_, _) => const HistoryScreen()),
+        GoRoute(path: '/history/:id', builder: (_, state) => HistoryDetailScreen(scanId: state.pathParameters['id']!,)),
         GoRoute(path: '/guide', builder: (_, _) => const GuideScreen()),
         GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
         GoRoute(path: '/edit-profile', builder: (_, _) => const EditProfileScreen()),
