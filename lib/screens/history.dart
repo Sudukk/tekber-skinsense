@@ -12,8 +12,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
-import '../services.dart';
 import '../logic.dart';
+import '../services.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -50,6 +50,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   bool _loading = true;
   String? _error;
   int _requestId = 0;
+  bool _selecting = false;
+  bool _deleting = false;
+  final _selected = <String>{};
 
   int get _totalPages => (_total / _itemsPerPage).ceil();
 
@@ -89,6 +92,47 @@ class _HistoryScreenState extends State<HistoryScreen> {
             failure, 'Riwayat pemeriksaan gagal dimuat. Periksa koneksi internet lalu coba lagi.');
         _loading = false;
       });
+    }
+  }
+
+  void _toggleSelecting() => setState(() {
+        _selecting = !_selecting;
+        _selected.clear();
+      });
+
+  Future<void> _delete({required bool all}) async {
+    final count = all ? _total : _selected.length;
+    final confirmed = await showAlert(
+      context,
+      all ? 'Hapus Semua Riwayat' : 'Hapus Riwayat',
+      all
+          ? 'Seluruh $count riwayat pemeriksaan beserta fotonya akan dihapus permanen. Lanjutkan?'
+          : '$count riwayat pemeriksaan terpilih beserta fotonya akan dihapus permanen. Lanjutkan?',
+      okText: 'Hapus',
+      cancelText: 'Batal',
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      await deleteScans(all ? null : _selected.toList());
+      if (!mounted) return;
+      setState(() {
+        _selecting = false;
+        _selected.clear();
+      });
+      await _fetch(all ? 1 : _page);
+    } catch (failure) {
+      if (mounted) {
+        await showAlert(
+          context,
+          'Hapus riwayat gagal',
+          getSafeErrorMessage(failure, 'Riwayat belum dapat dihapus. Periksa koneksi internet lalu coba lagi.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -161,7 +205,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
               result: formatDiagnosis(scan['diagnosis'] as String?),
               date: _formatExaminationDate(scan['created_at']),
               tone: getDiagnosisTone(scan['diagnosis'] as String?, scan['status'] as String?),
-              onTap: () => context.push('/history/${scan['id']}'),
+              selected: _selecting ? _selected.contains(scan['id']) : null,
+              onTap: _selecting
+                  ? () => setState(() {
+                        final id = scan['id'] as String;
+                        if (!_selected.remove(id)) _selected.add(id);
+                      })
+                  : () => context.push('/history/${scan['id']}'),
             ),
           ],
           if (_total > _itemsPerPage)
@@ -194,15 +244,56 @@ class _HistoryScreenState extends State<HistoryScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: screenTitle(
-                  'Riwayat',
-                  _total > 0
-                      ? '$_total pemeriksaan, halaman $_page dari ${math.max(_totalPages, 1)}'
-                      : 'Hasil pemeriksaan Anda tersimpan di sini.',
-                  bottom: 12,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: screenTitle(
+                        'Riwayat',
+                        _selecting
+                            ? '${_selected.length} dipilih'
+                            : _total > 0
+                                ? '$_total pemeriksaan, halaman $_page dari ${math.max(_totalPages, 1)}'
+                                : 'Hasil pemeriksaan Anda tersimpan di sini.',
+                        bottom: 12,
+                      ),
+                    ),
+                    if (_total > 0 && !_loading)
+                      TextButton(
+                        onPressed: _deleting ? null : _toggleSelecting,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.tealDeep,
+                          minimumSize: const Size(48, 48),
+                        ),
+                        child: Text(_selecting ? 'Batal' : 'Pilih',
+                            style: AppText.button.copyWith(fontSize: 15, color: AppColors.tealDeep)),
+                      ),
+                  ],
                 ),
               ),
               Expanded(child: _body()),
+              if (_selecting)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppButton(
+                        title: _deleting ? 'Menghapus...' : 'Hapus ${_selected.length} Terpilih',
+                        variant: ButtonVariant.danger,
+                        disabled: _deleting || _selected.isEmpty,
+                        onPressed: () => _delete(all: false),
+                      ),
+                      const SizedBox(height: 8),
+                      AppButton(
+                        title: 'Hapus Semua Riwayat',
+                        variant: ButtonVariant.quiet,
+                        disabled: _deleting,
+                        onPressed: () => _delete(all: true),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -210,15 +301,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({super.key, required this.result, required this.date, required this.tone, required this.onTap});
+  const _HistoryRow({
+    super.key,
+    required this.result,
+    required this.date,
+    required this.tone,
+    required this.onTap,
+    this.selected,
+  });
   final String result;
   final String date;
   final DiagnosisTone tone;
   final VoidCallback onTap;
+  // Null when the list is not in selection mode.
+  final bool? selected;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
+        checked: selected,
         label: '$result, $date',
         excludeSemantics: true,
         child: InkWell(
@@ -250,7 +351,11 @@ class _HistoryRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Icon(LucideIcons.chevronRight, size: 20, color: AppColors.inkFaint),
+                  switch (selected) {
+                    null => const Icon(LucideIcons.chevronRight, size: 20, color: AppColors.inkFaint),
+                    true => const Icon(LucideIcons.squareCheck, size: 22, color: AppColors.tealDeep),
+                    false => const Icon(LucideIcons.square, size: 22, color: AppColors.inkFaint),
+                  },
                 ],
               ),
             ),
@@ -294,7 +399,7 @@ class _ExaminationResult {
 
 enum _ImageState { none, loading, ready, error }
 
-enum _Busy { download, email }
+enum _Busy { download, email, delete }
 
 class HistoryDetailScreen extends StatefulWidget {
   const HistoryDetailScreen({super.key, required this.scanId});
@@ -407,6 +512,33 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
       }
     } catch (failure) {
       if (mounted) await showAlert(context, 'Gagal menyiapkan email', 'Terjadi kesalahan saat menyiapkan email.');
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showAlert(
+      context,
+      'Hapus Riwayat',
+      'Hasil pemeriksaan ini beserta fotonya akan dihapus permanen. Lanjutkan?',
+      okText: 'Hapus',
+      cancelText: 'Batal',
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = _Busy.delete);
+    try {
+      await deleteScans([widget.scanId]);
+      if (mounted) context.go('/history');
+    } catch (failure) {
+      if (mounted) {
+        await showAlert(
+          context,
+          'Hapus riwayat gagal',
+          getSafeErrorMessage(failure, 'Riwayat belum dapat dihapus. Periksa koneksi internet lalu coba lagi.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -536,6 +668,13 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                     ? const _Spinner(color: AppColors.ink)
                     : const Icon(LucideIcons.mail, size: 20, color: AppColors.ink),
                 onPressed: _sendEmail,
+              ),
+              const SizedBox(height: 12),
+              AppButton(
+                title: _busy == _Busy.delete ? 'Menghapus...' : 'Hapus Riwayat',
+                variant: ButtonVariant.quiet,
+                disabled: _busy != null,
+                onPressed: _delete,
               ),
             ],
           ),

@@ -5,11 +5,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:skinsense/screens/history.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/auth.dart';
 import 'screens/guide.dart';
+import 'screens/history.dart';
 import 'screens/home.dart';
 import 'screens/process.dart';
 import 'screens/profile.dart';
@@ -61,7 +61,7 @@ final _router = GoRouter(
       routes: [
         GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
         GoRoute(path: '/history', builder: (_, _) => const HistoryScreen()),
-        GoRoute(path: '/history/:id', builder: (_, state) => HistoryDetailScreen(scanId: state.pathParameters['id']!,)),
+        GoRoute(path: '/history/:id', builder: (_, state) => HistoryDetailScreen(scanId: state.pathParameters['id']!)),
         GoRoute(path: '/guide', builder: (_, _) => const GuideScreen()),
         GoRoute(path: '/profile', builder: (_, _) => const ProfileScreen()),
         GoRoute(path: '/edit-profile', builder: (_, _) => const EditProfileScreen()),
@@ -165,12 +165,4 @@ class _NavItem extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.title);
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Center(child: Text(title));
 }
