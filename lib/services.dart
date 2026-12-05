@@ -86,6 +86,26 @@ Future<String?> getScanImageUrl(String? imageLocation) async {
   return supabase.storage.from(_scanImagesBucket).createSignedUrl(location, _signedUrlExpiresIn);
 }
 
+/// Deletes the signed-in user's scans with [scanIds], or all of them when
+/// [scanIds] is null, then removes their photos from storage.
+Future<void> deleteScans([List<String>? scanIds]) async {
+  final user = _requireUser();
+  if (scanIds != null && scanIds.isEmpty) return;
+  var query = supabase.from('scans').delete().eq('user_id', user.id);
+  if (scanIds != null) query = query.inFilter('id', scanIds);
+  final deleted = await query.select('image_url');
+  // RLS silently skips rows it does not allow, so an empty result means nothing was deleted.
+  if (deleted.isEmpty) throw Exception('Riwayat pemeriksaan tidak dapat dihapus.');
+
+  final paths = [
+    for (final row in deleted)
+      if (row['image_url'] case final String path when path.startsWith('${user.id}/')) path,
+  ];
+  if (paths.isEmpty) return;
+  // The rows are already gone, so a leftover photo is only unreachable storage.
+  await supabase.storage.from(_scanImagesBucket).remove(paths).catchError((_) => <FileObject>[]);
+}
+
 Future<String> saveScanResult(Uint8List imageBytes, SkinPrediction prediction) async {
   final user = _requireUser();
   final imagePath = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -112,6 +132,22 @@ Future<String> saveScanResult(Uint8List imageBytes, SkinPrediction prediction) a
     await bucket.remove([imagePath]).catchError((_) => <FileObject>[]);
     rethrow;
   }
+}
+
+/// Deletes the signed-in user's account: photos in storage first, then the
+/// `delete_own_account` RPC removes scans, profile and the auth user.
+Future<void> deleteCurrentUserAccount() async {
+  final user = _requireUser();
+  final bucket = supabase.storage.from(_scanImagesBucket);
+  const pageSize = 100;
+  while (true) {
+    final files = await bucket.list(path: user.id, searchOptions: const SearchOptions(limit: pageSize));
+    if (files.isEmpty) break;
+    final removed = await bucket.remove([for (final file in files) '${user.id}/${file.name}']);
+    if (removed.isEmpty || files.length < pageSize) break;
+  }
+  await supabase.rpc('delete_own_account');
+  await supabase.auth.signOut(scope: SignOutScope.local);
 }
 
 Future<OrtSession>? _session;

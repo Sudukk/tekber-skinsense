@@ -49,5 +49,6 @@ app.*.map.json
 
 
 .env.json
+supabase/.env
 
 .env

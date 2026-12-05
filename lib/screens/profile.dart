@@ -23,6 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   LoadStatus _status = LoadStatus.loading;
   bool _loggingOut = false;
   bool _dialogOpen = false;
+  bool _deleting = false;
   Future<void>? _inFlight;
 
   @override
@@ -48,7 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   })().whenComplete(() => _inFlight = null);
 
   Future<void> _confirmLogout() async {
-    if (_dialogOpen || _loggingOut) return;
+    if (_dialogOpen || _loggingOut || _deleting) return;
     _dialogOpen = true;
     final confirmed = await showAlert(
       context,
@@ -81,6 +82,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } finally {
       if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_dialogOpen || _loggingOut || _deleting) return;
+    _dialogOpen = true;
+    final confirmed = await showAlert(
+      context,
+      'Hapus Akun',
+      'Akun, data profil, dan seluruh riwayat pemeriksaan beserta fotonya akan dihapus permanen dan tidak dapat dikembalikan. Lanjutkan?',
+      okText: 'Hapus Akun',
+      cancelText: 'Batal',
+      destructive: true,
+    );
+    _dialogOpen = false;
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deleting = true);
+    try {
+      ensureSupabaseConfigured();
+      await deleteCurrentUserAccount();
+      if (mounted) context.go('/');
+    } catch (failure) {
+      if (mounted) {
+        await showAlert(
+          context,
+          'Hapus akun gagal',
+          getSafeErrorMessage(failure, 'Akun belum dapat dihapus. Periksa koneksi internet lalu coba lagi.'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
   }
 
@@ -163,9 +196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               title: 'Edit Profil',
               variant: ButtonVariant.secondary,
               onPressed: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const EditProfileScreen()),
-                );
+                await context.push('/edit-profile');
                 if (mounted) _fetch();
               },
             ),
@@ -173,8 +204,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             AppButton(
               title: _loggingOut ? 'Keluar...' : 'Log Out',
               variant: ButtonVariant.danger,
-              disabled: _loggingOut,
+              disabled: _loggingOut || _deleting,
               onPressed: _confirmLogout,
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              title: _deleting ? 'Menghapus...' : 'Hapus Akun',
+              variant: ButtonVariant.quiet,
+              disabled: _deleting || _loggingOut,
+              onPressed: _confirmDeleteAccount,
             ),
             const SizedBox(height: 12),
           ],
@@ -285,7 +323,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       return;
     }
     await showAlert(context, 'Berhasil', 'Profil berhasil diperbarui.');
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) context.pop();
   }
 
   @override
@@ -351,7 +389,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           title: 'Batal',
           variant: ButtonVariant.quiet,
           disabled: _saving,
-          onPressed: () => Navigator.of( context ).pop(),
+          onPressed: () => context.pop(),
         ),
       ],
     );

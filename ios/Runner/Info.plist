@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Skinsense</string>
+	<string>SkinSense</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -70,5 +70,18 @@
 	<string>SkinSense memerlukan kamera untuk memotret lesi kulit.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>SkinSense memerlukan akses galeri untuk memilih foto lesi kulit.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>mailto</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>melanosense</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

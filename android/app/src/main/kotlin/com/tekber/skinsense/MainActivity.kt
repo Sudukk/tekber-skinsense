@@ -1,4 +1,4 @@
-package com.example.skinsense
+package com.tekber.skinsense
 
 import io.flutter.embedding.android.FlutterActivity
 
