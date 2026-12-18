@@ -2,12 +2,12 @@
 
 ## Anggota Kelompok
 1. Wikandika Setya Nugroho - 5026241033 - Sudukk
-2. Gusti Ayu Wedha P. S. - 5026241083 - wedha132
-3. Fathur Ramadhani N. R. - 5026241091 - ramafathrr
-4. Achmad Zulfikar El Farrel - 5026241123 - neutralcheeze
-5. Raden Muhammad R. W. - 5026241097 - radenraissa
-6. Dedy Irama - 5026241107 - dedyirama-id
-7. Kaka Agastya HW - 5026241115 - kaka-agastya
+2. Gusti Ayu Wedha Putri Surya - 5026241083 - wedha132
+3. Fathur Ramadhani Nur Rofiq - 5026241091 - ramafathrr
+4. Raden Muhammad Raissa Wirabuwana - 5026241097 - radenraissa
+5. Dedy Irama - 5026241107 - dedyirama-id
+6. Kaka Agastya Herlambang Wahyudi - 5026241115 - kaka-agastya
+7. Achmad Zulfikar El Farrel - 5026241123 - neutralcheeze
 
 Flutter rewrite of the MelanoSense Expo app. You take or pick a photo of a skin lesion, a 10-class
 ONNX model runs **on the phone**, and the result (photo, risk score, per-class probabilities) is
